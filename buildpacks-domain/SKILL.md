@@ -48,11 +48,16 @@ Scripts get positional args from CF: `bin/detect <build>`, `bin/supply <build> <
 - **Unit**: Go packages with mocks (`scripts/unit.sh`).
 - **Integration**: switchblade, same test on CF or Docker (`scripts/integration.sh`). Fixtures live in `fixtures/`.
 - **BRATS**: configured in buildpacks-ci and the buildpack repos but not used (`skip_brats: true` for all buildpacks, not in PR workflows). Do not rely on it.
+- CF integration runs can take hours and retry failing tests, which hides first-run failures. Read the retry summary at the end of a run: it lists tests that passed on retry and tests that still fail.
+- Known infra patterns, not code bugs: `404 Not Found: Requested route ('api...') does not exist` (router), `startup health check never passed` (60 s limit), `failed to delete-org ... No API endpoint set` (cleanup).
+- Docker mode has no startup health check and no CPU or memory limit; CF has both, so a test can pass on Docker and fail on CF. Archives such as jars are unpacked on Docker but passed as-is to CF, so helpers that rewrite an archive only run on CF.
 
 ## CI (buildpacks-ci)
 
 - `pipelines/dependency-builds`: builds dependencies and opens manifest bump PRs. `config.yml` maps each dependency to its buildpacks and version lines; a dependency used by several buildpacks is shared across them.
 - `pipelines/buildpack`: per-buildpack unit, integration, package, release. Per-buildpack options live in `*-values.yml`.
+- `dependency-builds` errors are often infra: a build that errors in seconds with `error mounting ... no such file or directory` is a Concourse worker volume problem; `undefined vars: <name>.username` is a missing credential-manager secret. A dependency that needs a login cannot go in the public manifest.
+- A merged `buildpacks-ci` pipeline change needs a manual redeploy: `./bin/update-pipelines -p <name>`.
 - Also: rootfs (cflinuxfs) pipelines and CVE checks.
 
 ## Searching
@@ -82,6 +87,7 @@ Repos not cloned locally: search on GitHub (`org:cloudfoundry`). Other repos: th
 ## Before changing things
 
 1. Check whether the change touches `libbuildpack` or the manifest format (affects all buildpacks).
+   Prefer fixing generic behaviour (logging, installer, manifest, stager) in `libbuildpack` over per-buildpack code, and check the other buildpacks for the same need first. Add API additively and opt-in: other buildpacks assert on staging log text (for example `-----> Installing x 1`), so changed output breaks their tests. `libbuildpack/ansicleaner` strips ANSI codes for such assertions: extend it when adding a new style.
 2. Check cached (offline) and uncached behavior, and multi-buildpack `DEPS_IDX` isolation.
 3. Check each stack the manifest lists for the changed dependency.
 4. When debugging, read staging logs first, then check cache tier, SHA256 mismatch, stack compatibility.
