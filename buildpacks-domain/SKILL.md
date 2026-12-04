@@ -6,7 +6,7 @@ description: This skill should be used when working in Cloud Foundry buildpacks 
 # Cloud Foundry Buildpacks Domain Knowledge
 
 Use when changing buildpack code, `libbuildpack` contracts, manifests, integration tests, or CI config, or when debugging staging.
-Details and code samples: `references/architecture.md`.
+Details and code samples: `references/architecture.md` (the detail layer; fix facts there first).
 
 ## Architecture
 
@@ -27,21 +27,19 @@ CF platform -> language buildpack (Go + bash wrappers) -> libbuildpack (shared G
 Scripts get positional args from CF: `bin/detect <build>`, `bin/supply <build> <cache> <deps> <idx>`, `bin/finalize <build> <cache> <deps> <idx> <profile>`, `bin/release <build>`.
 - Order: detect, supply (all buildpacks), finalize (last only), release.
 - `DEPS_IDX` isolates each buildpack in `$DEPS_DIR/<idx>/`. Supply buildpacks pass data to the final one via `config.yml` (schema is buildpack-specific).
-- Typical `bin/*` is a bash script (not POSIX sh) that builds and runs a Go binary. Non-zero exit means failure; specific codes are buildpack-defined.
+- Typical `bin/*` is a bash script (not POSIX sh) that builds and runs a Go binary. For supply and finalize, non-zero exit means failure; specific codes are buildpack-defined. `detect` exits non-zero when the buildpack does not apply.
 
 ## Manifest and stacks
 
 - `manifest.yml` lists dependencies (name, version, uri, sha256, cf_stacks, source, source_sha256).
 - Dependencies are filtered by the `CF_STACK` env var at runtime and by the packager at package time.
 - `AllDependencyVersions` and `GetEntry` filter by stack. `InstallOnlyVersion*` fails with "more than one version of X found" if a stack sees two versions of one dependency.
-- Stacks: cflinuxfs4 (current), cflinuxfs5 (becomes the default once fs4 is deprecated, planned next year), cflinuxfs3 (deprecated, superseded by fs4).
+- Stacks: cflinuxfs5 (cf-deployment default), cflinuxfs4 (still supported), cflinuxfs3 (deprecated).
 - Manifest entries are updated by bot PRs (from buildpacks-ci). Check which stacks a bumped entry lists before merging.
 
 ## Dependency installation
 
-1. Cached buildpack: file in `dependencies/` (offline).
-2. App cache: `$CACHE_DIR/dependencies`, keyed by SHA256 of the URI (needs `SetAppCacheDir`).
-3. Remote download from the manifest URI. SHA256 is always verified.
+Three tiers: buildpack cache, app cache, remote download (SHA256 always verified). Details in `references/architecture.md`.
 
 ## Testing
 
@@ -67,7 +65,7 @@ Search the local clone of `libbuildpack` first, then the language buildpacks:
 ```bash
 rg "libbuildpack\." <clones>/buildpacks/        # usage across buildpacks
 rg "func .*Manifest" <clones>/libbuildpack/     # API
-rg "platform\.Deploy" <clones>/*/src/*/integration/
+rg "platform\.Deploy" <clones>/buildpacks/*/src/*/integration/
 ```
 
 Repos not cloned locally: search on GitHub (`org:cloudfoundry`). Other repos: the packager lives in `libbuildpack/packager` (the standalone buildpack-packager repo is an old Ruby gem, last pushed 2023). machete and compile-extensions are archived.

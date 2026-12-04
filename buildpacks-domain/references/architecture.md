@@ -70,7 +70,7 @@ dependencies:
 ```
 
 - Runtime: `AllDependencyVersions`/`GetEntry` consider only entries listing the current `CF_STACK`.
-- Packaging: `buildpack-packager` (Go, in `libbuildpack/packager`, installed with `go install`) builds per-stack artifacts: `buildpack-packager build --version=... --cached=... --stack=...`. Newer versions also support `--profile/--exclude/--include` for selective packaging. A buildpack's `scripts/package.sh` wraps it.
+- Packaging: `buildpack-packager` (Go, in `libbuildpack/packager`, installed with `go install`) builds per-stack artifacts: `buildpack-packager build --version=... --cached=... --stack=...`. Newer versions also support `--profile/--exclude/--include` for selective packaging (cached builds only; the packager errors on uncached builds). A buildpack's `scripts/package.sh` wraps it.
 - Pitfall: `InstallOnlyVersion*` errors if a bump leaves two versions of one dependency for the same stack.
 
 ## Switchblade
