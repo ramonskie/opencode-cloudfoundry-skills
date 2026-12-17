@@ -41,6 +41,12 @@ Scripts get positional args from CF: `bin/detect <build>`, `bin/supply <build> <
 
 Three tiers: buildpack cache, app cache, remote download (SHA256 always verified). Details in `references/architecture.md`.
 
+## Version ordering
+
+`libbuildpack.CompareVersions` is the shared dependency ordering. Staging (`FindMatchingVersion(s)`) uses the semver libraries only to filter constraints, then sorts every matched set with `CompareVersions`; `depwatcher-go` uses the same comparator. JEP 322 numeric versions compare fields -> build -> trailing field count (`21.0.12+10 > 21.0.12.0+1`); other versions use permissive semver-like ordering with pre-release before release, natural numeric runs (`rc9 < rc10`), and build metadata only as a tie-break after splitting trailing metadata at the first `+`.
+
+The Ruby `update-buildpack-dependency` task keeps a translated `VersionOrdering` aligned until the Track B Go port; the shared fixture `dockerfiles/depwatcher-go/testdata/version-ordering.json` is enforced by both Go and Ruby tests. When changing ordering, update the combined corpus, `FindMatchingVersion(s)` parity tests on both semver paths, and the shared fixture. See `references/version-ordering.md` for the contract, known divergences, and checklist.
+
 ## Testing
 
 - **Unit**: Go packages with mocks (`scripts/unit.sh`).
